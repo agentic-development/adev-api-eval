@@ -1,0 +1,25 @@
+{
+  "name": "adev-api-eval",
+  "version": "1.0.0",
+  "description": "Bookstore REST API eval project with Express, TypeScript, and PostgreSQL",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc && node dist/index.js",
+    "test": "node --test dist/tests/*.test.js",
+    "db:migrate": "node dist/migrate.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "typescript": "^5.6.0"
+  },
+  "license": "MIT"
+}
