@@ -68,13 +68,14 @@ describe("POST /api/reviews", () => {
     mock.restoreAll();
   });
 
-  it("creates a review and returns 201", async () => {
+  it("creates a review with pending status and returns 201", async () => {
     const newReview = {
       id: 21,
       book_id: 1,
       reviewer_name: "Test User",
       rating: 4,
       comment: "A great read.",
+      status: "pending",
     };
     mock.method(db, "query", async () => ({ rows: [newReview] }));
 
@@ -114,5 +115,65 @@ describe("POST /api/reviews", () => {
 
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, { error: "rating must be between 1 and 5" });
+  });
+});
+
+describe("PATCH /api/reviews/:id/moderate", () => {
+  beforeEach(() => {
+    mock.restoreAll();
+  });
+
+  it("approves a review", async () => {
+    const updatedReview = {
+      id: 1,
+      book_id: 1,
+      reviewer_name: "John",
+      rating: 4,
+      comment: "Great book",
+      status: "approved",
+    };
+    mock.method(db, "query", async () => ({ rows: [updatedReview] }));
+
+    const app = createApp();
+    const res = await request(app, "PATCH", "/api/reviews/1/moderate", { status: "approved" });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, updatedReview);
+  });
+
+  it("rejects a review", async () => {
+    const updatedReview = {
+      id: 1,
+      book_id: 1,
+      reviewer_name: "John",
+      rating: 4,
+      comment: "Great book",
+      status: "rejected",
+    };
+    mock.method(db, "query", async () => ({ rows: [updatedReview] }));
+
+    const app = createApp();
+    const res = await request(app, "PATCH", "/api/reviews/1/moderate", { status: "rejected" });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, updatedReview);
+  });
+
+  it("returns 400 for invalid status", async () => {
+    const app = createApp();
+    const res = await request(app, "PATCH", "/api/reviews/1/moderate", { status: "invalid" });
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "status must be 'approved' or 'rejected'" });
+  });
+
+  it("returns 404 for non-existent review", async () => {
+    mock.method(db, "query", async () => ({ rows: [] }));
+
+    const app = createApp();
+    const res = await request(app, "PATCH", "/api/reviews/999/moderate", { status: "approved" });
+
+    assert.equal(res.status, 404);
+    assert.deepEqual(res.body, { error: "Review not found" });
   });
 });

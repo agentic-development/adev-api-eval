@@ -83,3 +83,48 @@ describe("GET /api/authors", () => {
     assert.equal(body[1].book_count, 2);
   });
 });
+
+describe("GET /api/authors/search", () => {
+  beforeEach(() => {
+    mock.restoreAll();
+  });
+
+  it("searches authors by name case-insensitively", async () => {
+    const mockAuthors = [
+      { id: 1, name: "Alice Martin", bio: "Author of several bestselling novels.", book_count: 3 },
+    ];
+    const queryMock = mock.method(db, "query", async () => ({ rows: mockAuthors }));
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/authors/search?q=alice");
+
+    assert.equal(res.status, 200);
+    const body = res.body as Array<Record<string, unknown>>;
+    assert.equal(body.length, 1);
+    assert.equal(body[0].name, "Alice Martin");
+    // Verify the query uses ILIKE
+    const call = queryMock.mock.calls[0];
+    const sql = call.arguments[0] as string;
+    assert.ok(sql.includes("ILIKE"), "Query should use ILIKE for case-insensitive search");
+    const params = call.arguments[1] as unknown[];
+    assert.equal(params[0], "%alice%");
+  });
+
+  it("returns empty array when no authors match", async () => {
+    mock.method(db, "query", async () => ({ rows: [] }));
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/authors/search?q=nonexistent");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, []);
+  });
+
+  it("returns 400 when q parameter is missing", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/authors/search");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "q query parameter is required" });
+  });
+});

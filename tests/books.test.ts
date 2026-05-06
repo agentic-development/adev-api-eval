@@ -81,6 +81,61 @@ describe("GET /api/books", () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, mockBooks);
   });
+
+  it("supports limit and offset pagination", async () => {
+    const mockBooks = [
+      { id: 3, title: "Third Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0003" },
+    ];
+    const queryMock = mock.method(db, "query", async () => ({ rows: mockBooks }));
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=1&offset=2");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, mockBooks);
+    // Verify the query was called with LIMIT and OFFSET params
+    const call = queryMock.mock.calls[0];
+    const sql = call.arguments[0] as string;
+    assert.ok(sql.includes("LIMIT"), "Query should contain LIMIT");
+    assert.ok(sql.includes("OFFSET"), "Query should contain OFFSET");
+    const params = call.arguments[1] as unknown[];
+    assert.ok(params.includes(1), "Params should include limit value 1");
+    assert.ok(params.includes(2), "Params should include offset value 2");
+  });
+
+  it("returns 400 for invalid limit", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=-1");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "limit must be a positive integer" });
+  });
+
+  it("returns 400 for invalid offset", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?offset=-1");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "offset must be a non-negative integer" });
+  });
+
+  it("filters books by genre", async () => {
+    const mockBooks = [
+      { id: 1, title: "Sci-Fi Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0001" },
+    ];
+    const queryMock = mock.method(db, "query", async () => ({ rows: mockBooks }));
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?genre=fiction");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, mockBooks);
+    const call = queryMock.mock.calls[0];
+    const sql = call.arguments[0] as string;
+    assert.ok(sql.includes("genres"), "Query should join genres table");
+    const params = call.arguments[1] as unknown[];
+    assert.equal(params[0], "fiction");
+  });
 });
 
 describe("GET /api/books/:id", () => {
@@ -91,11 +146,9 @@ describe("GET /api/books/:id", () => {
   it("returns book with reviews and average_rating", async () => {
     const mockBook = { id: 1, title: "Test Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0001" };
     const mockReviews = [
-      { id: 1, reviewer_name: "John", rating: 4, comment: "Great book" },
-      { id: 2, reviewer_name: "Jane", rating: 5, comment: "Excellent" },
+      { id: 1, reviewer_name: "John", rating: 4, comment: "Great book", status: "approved" },
+      { id: 2, reviewer_name: "Jane", rating: 5, comment: "Excellent", status: "approved" },
     ];
-    // Mock returns pre-computed average — the integer division bug is invisible
-    // because we never actually run the SQL SUM/COUNT query against real data.
     const mockAvg = { average_rating: 4.5 };
 
     let callCount = 0;
@@ -125,6 +178,35 @@ describe("GET /api/books/:id", () => {
 
     assert.equal(res.status, 404);
     assert.deepEqual(res.body, { error: "Book not found" });
+  });
+
+  it("computes average_rating only from approved reviews", async () => {
+    const mockBook = { id: 1, title: "Test Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0001" };
+    const mockReviews = [
+      { id: 1, reviewer_name: "John", rating: 5, comment: "Great", status: "approved" },
+      { id: 2, reviewer_name: "Jane", rating: 1, comment: "Terrible", status: "pending" },
+    ];
+    // Only the approved review (rating 5) should count
+    const mockAvg = { average_rating: 5.0 };
+
+    let callCount = 0;
+    const queryMock = mock.method(db, "query", async () => {
+      callCount++;
+      if (callCount === 1) return { rows: [mockBook] };
+      if (callCount === 2) return { rows: mockReviews };
+      return { rows: [mockAvg] };
+    });
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books/1");
+
+    assert.equal(res.status, 200);
+    const body = res.body as Record<string, unknown>;
+    assert.equal(body.average_rating, 5.0);
+    // Verify the avg query filters by approved status
+    const avgCall = queryMock.mock.calls[2];
+    const avgSql = avgCall.arguments[0] as string;
+    assert.ok(avgSql.includes("approved"), "Average rating query should filter by approved status");
   });
 });
 
