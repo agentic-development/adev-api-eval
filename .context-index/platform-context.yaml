@@ -1,0 +1,10 @@
+# Platform Context — adev-api-eval
+
+framework: express
+language: typescript
+module_system: esm
+runtime: nodejs
+test_runner: "node:test"
+package_manager: npm
+database: postgresql
+infrastructure: docker-compose

@@ -1,0 +1,32 @@
+# manifest.yaml — adev-api-eval
+
+project:
+  name: "adev-api-eval"
+  description: "Bookstore REST API with Express, TypeScript, and PostgreSQL"
+  type: api
+
+modules:
+  - slug: routes
+    name: Routes
+    paths:
+      - src/routes/
+
+  - slug: db
+    name: Database
+    paths:
+      - src/db.ts
+      - src/migrate.ts
+      - migrations/
+
+  - slug: middleware
+    name: Middleware
+    paths:
+      - src/middleware/
+
+gates:
+  test: "npm test"
+
+completion:
+  merge_policy: pr
+  protected_branches:
+    - main
