@@ -126,6 +126,84 @@ describe("GET /api/books", () => {
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, { error: "limit must be a positive integer" });
   });
+
+  it("returns 400 for zero limit", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=0");
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "limit must be a positive integer" });
+  });
+
+  it("returns 400 for float limit", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=2.5");
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "limit must be a positive integer" });
+  });
+
+  it("returns 400 for non-numeric offset", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?offset=abc");
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "offset must be a non-negative integer" });
+  });
+
+  it("returns paginated results with limit", async () => {
+    const allBooks = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1, title: `Book ${i + 1}`, author_id: 1, published_year: 2023, isbn: `978-0-${i}`
+    }));
+    let callCount = 0;
+    mock.method(db, "query", async () => {
+      callCount++;
+      if (callCount === 1) return { rows: [{ total: 12 }] };
+      return { rows: allBooks };
+    });
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=5");
+
+    assert.equal(res.status, 200);
+    const body = res.body as { data: unknown[]; total: number };
+    assert.equal(body.data.length, 5);
+    assert.equal(body.total, 12);
+  });
+
+  it("returns empty data when offset exceeds total", async () => {
+    let callCount = 0;
+    mock.method(db, "query", async () => {
+      callCount++;
+      if (callCount === 1) return { rows: [{ total: 12 }] };
+      return { rows: [] };
+    });
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=5&offset=100");
+
+    assert.equal(res.status, 200);
+    const body = res.body as { data: unknown[]; total: number };
+    assert.equal(body.data.length, 0);
+    assert.equal(body.total, 12);
+  });
+
+  it("returns envelope format with offset only", async () => {
+    const books = Array.from({ length: 7 }, (_, i) => ({
+      id: i + 6, title: `Book ${i + 6}`, author_id: 1, published_year: 2023, isbn: `978-0-${i + 5}`
+    }));
+    let callCount = 0;
+    mock.method(db, "query", async () => {
+      callCount++;
+      if (callCount === 1) return { rows: [{ total: 12 }] };
+      return { rows: books };
+    });
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?offset=5");
+
+    assert.equal(res.status, 200);
+    const body = res.body as { data: unknown[]; total: number };
+    assert.ok(Array.isArray(body.data));
+    assert.equal(body.total, 12);
+  });
 });
 
 describe("GET /api/books/:id", () => {

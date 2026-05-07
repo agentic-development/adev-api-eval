@@ -6,7 +6,7 @@
 
 ---
 charter: bookstore
-status: review-pending
+status: implemented
 risk_level: low
 milestone: v2
 revision: 3
