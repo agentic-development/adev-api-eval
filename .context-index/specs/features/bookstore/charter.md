@@ -29,8 +29,8 @@ Provide a complete bookstore management API supporting CRUD operations for books
 | Review creation | Create reviews with validation | must-have | implemented |
 | Average ratings | Computed average rating per book | must-have | implemented |
 | Error handling | Centralized error responses | must-have | implemented |
-| Pagination | Limit/offset for book listing | should-have | planned |
-| Author search | Search authors by name | should-have | planned |
-| Book categories | Genre taxonomy and filtering | should-have | planned |
-| Review moderation | Status-based review workflow | could-have | planned |
-| Reading lists | User-created book collections | could-have | planned |
+| Pagination | Limit/offset for book listing | should-have | implemented |
+| Author search | Search authors by name | should-have | implemented |
+| Book categories | Genre taxonomy and filtering | should-have | implemented |
+| Review moderation | Status-based review workflow | could-have | implemented |
+| Reading lists | User-created book collections | could-have | implemented |

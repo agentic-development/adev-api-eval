@@ -3,6 +3,8 @@ import { pool } from "./db.js";
 import booksRouter from "./routes/books.js";
 import authorsRouter from "./routes/authors.js";
 import reviewsRouter from "./routes/reviews.js";
+import genresRouter from "./routes/genres.js";
+import readingListsRouter from "./routes/reading-lists.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
@@ -22,6 +24,8 @@ app.get("/health", async (_req, res) => {
 app.use("/api/books", booksRouter);
 app.use("/api/authors", authorsRouter);
 app.use("/api/reviews", reviewsRouter);
+app.use("/api/genres", genresRouter);
+app.use("/api/reading-lists", readingListsRouter);
 
 app.use(errorHandler);
 
