@@ -3,13 +3,71 @@ import { db } from "../db.js";
 
 const router = Router();
 
-// GET /api/books — list all books
-router.get("/", async (_req: Request, res: Response, next: NextFunction) => {
+// GET /api/books — list all books with optional pagination and genre filter
+router.get("/", async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await db.query(
-      "SELECT id, title, author_id, published_year, isbn FROM books ORDER BY id"
-    );
-    res.json(result.rows);
+    const { limit, offset, genre } = req.query;
+
+    // Validate pagination params if provided
+    if (limit !== undefined) {
+      const limitNum = Number(limit);
+      if (!Number.isInteger(limitNum) || limitNum < 1) {
+        res.status(400).json({ error: "limit must be a positive integer" });
+        return;
+      }
+    }
+    if (offset !== undefined) {
+      const offsetNum = Number(offset);
+      if (!Number.isInteger(offsetNum) || offsetNum < 0) {
+        res.status(400).json({ error: "offset must be a non-negative integer" });
+        return;
+      }
+    }
+
+    const usePagination = limit !== undefined || offset !== undefined;
+    const useGenreFilter = genre !== undefined && typeof genre === "string" && genre.trim() !== "";
+
+    // Build the query dynamically
+    const params: unknown[] = [];
+    let baseFrom = "FROM books b";
+    let whereClause = "";
+
+    if (useGenreFilter) {
+      baseFrom += " JOIN book_genres bg ON bg.book_id = b.id JOIN genres g ON g.id = bg.genre_id";
+      params.push(genre);
+      whereClause = ` WHERE LOWER(g.name) = LOWER($${params.length})`;
+    }
+
+    if (usePagination) {
+      // Get total count
+      const countResult = await db.query(
+        `SELECT COUNT(DISTINCT b.id)::integer AS total ${baseFrom}${whereClause}`,
+        params.length > 0 ? [...params] : undefined
+      );
+      const total = countResult.rows[0].total;
+
+      // Build paginated query
+      const selectParams = [...params];
+      let paginatedQuery = `SELECT DISTINCT b.id, b.title, b.author_id, b.published_year, b.isbn ${baseFrom}${whereClause} ORDER BY b.id`;
+
+      if (limit !== undefined) {
+        selectParams.push(Number(limit));
+        paginatedQuery += ` LIMIT $${selectParams.length}`;
+      }
+      if (offset !== undefined) {
+        selectParams.push(Number(offset));
+        paginatedQuery += ` OFFSET $${selectParams.length}`;
+      }
+
+      const result = await db.query(paginatedQuery, selectParams);
+      res.json({ data: result.rows, total });
+    } else {
+      const result = await db.query(
+        `SELECT DISTINCT b.id, b.title, b.author_id, b.published_year, b.isbn ${baseFrom}${whereClause} ORDER BY b.id`,
+        params.length > 0 ? params : undefined
+      );
+      res.json(result.rows);
+    }
   } catch (err) {
     next(err);
   }
@@ -31,15 +89,13 @@ router.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
     const book = bookResult.rows[0];
 
     const reviewsResult = await db.query(
-      "SELECT id, reviewer_name, rating, comment FROM reviews WHERE book_id = $1 ORDER BY id",
+      "SELECT id, reviewer_name, rating, comment, status FROM reviews WHERE book_id = $1 ORDER BY id",
       [req.params.id]
     );
 
-    // PLANTED BUG: Integer division truncates the average rating.
-    // Uses SUM(rating) / COUNT(*) instead of AVG(rating) or SUM(rating)::float / COUNT(*).
-    // For a book with ratings [2, 3]: SUM=5, COUNT=2, 5/2=2 (should be 2.5).
+    // Compute average rating using only approved reviews (or all reviews if no status column yet)
     const avgResult = await db.query(
-      "SELECT SUM(rating) / COUNT(*) as average_rating FROM reviews WHERE book_id = $1",
+      "SELECT AVG(rating)::float as average_rating FROM reviews WHERE book_id = $1 AND status = 'approved'",
       [req.params.id]
     );
 

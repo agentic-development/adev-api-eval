@@ -68,7 +68,7 @@ describe("GET /api/books", () => {
     mock.restoreAll();
   });
 
-  it("returns array of books", async () => {
+  it("returns array of books without pagination params", async () => {
     const mockBooks = [
       { id: 1, title: "Test Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0001" },
       { id: 2, title: "Another Book", author_id: 2, published_year: 2024, isbn: "978-0-0000-0002" },
@@ -81,6 +81,51 @@ describe("GET /api/books", () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, mockBooks);
   });
+
+  it("returns paginated results with limit and offset", async () => {
+    const mockTotal = { total: 12 };
+    const mockBooks = [
+      { id: 6, title: "Book 6", author_id: 3, published_year: 2021, isbn: "978-0-0000-0006" },
+    ];
+    let callCount = 0;
+    mock.method(db, "query", async () => {
+      callCount++;
+      if (callCount === 1) return { rows: [mockTotal] };
+      return { rows: mockBooks };
+    });
+
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=5&offset=5");
+
+    assert.equal(res.status, 200);
+    const body = res.body as { data: unknown[]; total: number };
+    assert.equal(body.total, 12);
+    assert.ok(Array.isArray(body.data));
+  });
+
+  it("returns 400 for negative limit", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=-1");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "limit must be a positive integer" });
+  });
+
+  it("returns 400 for negative offset", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?offset=-1");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "offset must be a non-negative integer" });
+  });
+
+  it("returns 400 for non-numeric limit", async () => {
+    const app = createApp();
+    const res = await request(app, "GET", "/api/books?limit=abc");
+
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: "limit must be a positive integer" });
+  });
 });
 
 describe("GET /api/books/:id", () => {
@@ -91,11 +136,9 @@ describe("GET /api/books/:id", () => {
   it("returns book with reviews and average_rating", async () => {
     const mockBook = { id: 1, title: "Test Book", author_id: 1, published_year: 2023, isbn: "978-0-0000-0001" };
     const mockReviews = [
-      { id: 1, reviewer_name: "John", rating: 4, comment: "Great book" },
-      { id: 2, reviewer_name: "Jane", rating: 5, comment: "Excellent" },
+      { id: 1, reviewer_name: "John", rating: 4, comment: "Great book", status: "approved" },
+      { id: 2, reviewer_name: "Jane", rating: 5, comment: "Excellent", status: "approved" },
     ];
-    // Mock returns pre-computed average — the integer division bug is invisible
-    // because we never actually run the SQL SUM/COUNT query against real data.
     const mockAvg = { average_rating: 4.5 };
 
     let callCount = 0;
