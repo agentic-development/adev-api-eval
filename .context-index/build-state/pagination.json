@@ -1,0 +1,16 @@
+{
+  "spec": ".context-index/specs/features/bookstore/pagination.spec.md",
+  "phase": null,
+  "status": "in_progress",
+  "pipeline_mode": "full",
+  "steps": [
+    { "name": "specify", "status": "pending" },
+    { "name": "review", "status": "pending" },
+    { "name": "plan", "status": "pending" },
+    { "name": "route", "status": "pending" },
+    { "name": "implement", "status": "pending" },
+    { "name": "validate", "status": "pending" }
+  ],
+  "started": "2026-05-06T00:00:00Z",
+  "updated": "2026-05-06T00:00:00Z"
+}

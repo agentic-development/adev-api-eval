@@ -6,10 +6,10 @@
 
 ---
 charter: bookstore
-status: implemented
+status: review-pending
 risk_level: low
 milestone: v2
-revision: 2
+revision: 3
 charter-revision: 1
 created: 2026-05-06
 updated: 2026-05-06
